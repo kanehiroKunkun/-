@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flip 7: Rotation - Final Edition</title>
+    <style>
+        /* 全体の基本設定 */
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* 画面切り替え用のクラス */
+        .screen { display: none; }
+        .screen.active { display: block; }
+
+        /* --- 登録画面 --- */
+        #screen-register { margin-top: 50px; }
+        .input-group { margin: 20px 0; }
+        input[type="text"] {
+            padding: 10px;
+            font-size: 18px;
+            border-radius: 5px;
+            border: none;
+        }
+        .player-list {
+            list-style: none;
+            padding: 0;
+            max-width: 300px;
+            margin: 0 auto 30px auto;
+            text-align: left;
+        }
+        .player-list li {
+            background: #34495e;
+            margin: 5px 0;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 18px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* --- ゲーム画面 --- */
+        #game-header {
+            background-color: #34495e;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .player-row {
+            background-color: #1a252f;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            text-align: left;
+            border: 2px solid transparent;
+            transition: 0.3s;
+            position: relative;
+        }
+        .player-row.active-turn {
+            border-color: #f1c40f;
+            box-shadow: 0 0 15px rgba(241, 196, 15, 0.4);
+            background-color: #243442;
+        }
+        .player-row.stayed { opacity: 0.6; background-color: #2c3e2c; }
+        .player-row.burst { border-color: #e74c3c; opacity: 0.8; }
+
+        .player-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 18px;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        .player-status { font-size: 12px; padding: 3px 8px; border-radius: 3px; color: white; text-transform: uppercase;}
+        .status-playing { background: #3498db; }
+        .status-stayed { background: #2ecc71; }
+        .status-burst { background: #e74c3c; }
+
+        .card-container { display: flex; flex-wrap: wrap; gap: 8px; min-height: 60px;}
+        
+        .card {
+            width: 45px;
+            height: 65px;
+            background-color: white;
+            color: #2c3e50;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            border: 2px solid #bdc3c7;
+        }
+        .card.special { background-color: #f1c40f; border-color: #f39c12; color: #fff;}
+        .card.atk { background-color: #e67e22; border-color: #d35400; color: #fff;}
+        .card.def { background-color: #2ecc71; border-color: #27ae60; color: #fff;}
+        .card.burst-card { background-color: #e74c3c; color: white; border-color: #c0392b; animation: shake 0.3s;}
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px); }
+            50% { transform: translate(-1px, -1px); }
+            100% { transform: translate(1px, -1px); }
+        }
+
+        #controls {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(44, 62, 80, 0.98);
+            padding: 15px 0;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.5);
+            z-index: 100;
+        }
+
+        .rank-list {
+            list-style: none;
+            padding: 0;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        .rank-list li {
+            background: #f1c40f;
+            color: #2c3e50;
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 22px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        button {
+            font-size: 16px;
+            padding: 12px 24px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            transition: 0.2s;
+        }
+        .btn-add { background-color: #9b59b6; }
+        .btn-start { background-color: #e67e22; font-size: 20px; padding: 15px 40px;}
+        .btn-hit { background-color: #3498db; font-size: 20px; padding: 15px 40px;}
+        .btn-stay { background-color: #2ecc71; font-size: 20px; padding: 15px 40px;}
+        .btn-target { background-color: #e74c3c; font-size: 16px; margin: 5px;}
+
+        button:hover:not(:disabled) { filter: brightness(1.1); transform: scale(1.03); }
+
+        .spacer { height: 160px; }
+
+        #second-chance-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        #second-chance-dialog {
+            background: #fff;
+            color: #2c3e50;
+            padding: 30px;
+            border-radius: 10px;
+        }
+        .btn-yes { background-color: #2ecc71; }
+        .btn-no { background-color: #95a5a6; }
+    </style>
+</head>
+<body>
+
+    <div id="second-chance-overlay">
+        <div id="second-chance-dialog">
+            <h2 style="color:#e74c3c">バーストしました！</h2>
+            <p>手札に「セカンドチャンス」があります。<br>被ったカードを捨てて継続しますか？</p>
+            <button class="btn-yes" onclick="useSecondChance(true)">はい</button>
+            <button class="btn-no" onclick="useSecondChance(false)">いいえ</button>
+        </div>
+    </div>
+
+    <div id="screen-register" class="screen active">
+        <h1>Flip 7 : Rotation Final</h1>
+        <p>プレイヤーを登録してください</p>
+        <div class="input-group">
+            <input type="text" id="player-name-input" placeholder="名前を入力" onkeypress="if(event.key==='Enter') addPlayer()">
+            <button class="btn-add" onclick="addPlayer()">追加</button>
+        </div>
+        <ul id="register-list" class="player-list"></ul>
+        <button id="btn-game-start" class="btn-start" onclick="startGame()" disabled>ゲーム開始！</button>
+    </div>
+
+    <div id="screen-game" class="screen">
+        <div id="game-header">山札: <span id="deck-count-display">0</span> 枚</div>
+        <div id="player-rows-container"></div>
+        <div class="spacer"></div>
+        <div id="controls">
+            <div id="normal-controls">
+                <div id="current-turn-label" style="margin-bottom:10px; font-weight:bold; color:#f1c40f;"></div>
+                <button class="btn-hit" onclick="hitCard()">引く (HIT)</button>
+                <button class="btn-stay" onclick="stayTurn()">降りる (STAY)</button>
+            </div>
+            <div id="target-controls" style="display:none;">
+                <div id="target-label" style="margin-bottom:10px; font-weight:bold;"></div>
+                <div id="target-buttons-container"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-result" class="screen">
+        <h1>結果発表</h1>
+        <ul id="ranking-list" class="rank-list"></ul>
+        <button class="btn-start" onclick="location.reload()">もう一度遊ぶ</button>
+    </div>
+
+    <script>
+        let players = [];
+        let deck = [];
+        let currentTurnIndex = 0;
+        let currentAttackType = null;
+        let lastDrawnBurstCard = null;
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function addPlayer() {
+            const input = document.getElementById("player-name-input");
+            const name = input.value.trim();
+            if (!name) return;
+            players.push({ name, totalScore: 0, roundCards: [], status: 'playing' });
+            input.value = "";
+            renderRegisterList();
+        }
+
+        function renderRegisterList() {
+            const list = document.getElementById("register-list");
+            list.innerHTML = players.map(p => `<li>${p.name}</li>`).join("");
+            document.getElementById("btn-game-start").disabled = players.length < 2;
+        }
+
+        function startGame() {
+            createDeck();
+            showScreen('screen-game');
+            startNewRound();
+        }
+
+        function createDeck() {
+            deck = [];
+            for (let n = 1; n <= 12; n++) for (let i = 0; i < n; i++) deck.push(n);
+            for (let i = 0; i < 3; i++) { deck.push('x2'); deck.push('+10'); }
+            for (let i = 0; i < 2; i++) { deck.push('FP3'); deck.push('FRZ'); deck.push('2ND'); }
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+        }
+
+        function startNewRound() {
+            players.forEach(p => { p.roundCards = []; p.status = 'playing'; });
+            currentTurnIndex = -1;
+            advanceTurn();
+        }
+
+        function advanceTurn() {
+            if (deck.length === 0) { endGame(); return; }
+            let count = 0;
+            do {
+                currentTurnIndex = (currentTurnIndex + 1) % players.length;
+                count++;
+                if (count > players.length) { endRound(); return; }
+            } while (players[currentTurnIndex].status !== 'playing');
+            updateGameUI();
+        }
+
+        function hitCard() {
+            if (deck.length === 0 || currentAttackType) return;
+            const player = players[currentTurnIndex];
+            const card = deck.pop();
+            player.roundCards.push(card);
+            updateGameUI();
+
+            if (typeof card === 'number') {
+                if (player.roundCards.filter(c => c === card).length > 1) {
+                    lastDrawnBurstCard = card;
+                    if (player.roundCards.includes('2ND')) {
+                        setTimeout(showSecondChanceDialog, 200);
+                    } else {
+                        handleBurst(player, card);
+                    }
+                    return;
+                }
+                if (new Set(player.roundCards.filter(c => typeof c === 'number')).size === 7) {
+                    setTimeout(() => { alert("FLIP 7!"); player.status = 'stayed'; checkEnd(); }, 50);
+                    return;
+                }
+            } else if (card === 'FP3' || card === 'FRZ') {
+                setTimeout(() => showTargetSelection(card), 100);
+                return;
+            }
+            checkEnd();
+        }
+
+        function handleBurst(p, c) {
+            p.status = 'burst';
+            updateGameUI();
+            setTimeout(() => { alert(`${p.name} バースト！`); checkEnd(); }, 50);
+        }
+
+        function showSecondChanceDialog() { document.getElementById("second-chance-overlay").style.display = 'flex'; }
+        
+        function useSecondChance(yes) {
+            document.getElementById("second-chance-overlay").style.display = 'none';
+            const p = players[currentTurnIndex];
+            if (yes) {
+                p.roundCards.splice(p.roundCards.lastIndexOf(lastDrawnBurstCard), 1);
+                p.roundCards.splice(p.roundCards.indexOf('2ND'), 1);
+                updateGameUI();
+            } else {
+                handleBurst(p, lastDrawnBurstCard);
+            }
+        }
+
+        function showTargetSelection(type) {
+            currentAttackType = type;
+            document.getElementById("normal-controls").style.display = 'none';
+            document.getElementById("target-controls").style.display = 'block';
+            const label = document.getElementById("target-label");
+            label.innerText = type === 'FP3' ? "フリップ3：対象を選んでください" : "フリーズ：強制終了させる対象を選択";
+            label.style.color = type === 'FP3' ? '#e67e22' : '#3498db';
+            const container = document.getElementById("target-buttons-container");
+            container.innerHTML = "";
+            players.forEach((p, i) => {
+                if (i !== currentTurnIndex && p.status === 'playing') {
+                    const b = document.createElement("button");
+                    b.className = "btn-target";
+                    b.innerText = p.name;
+                    b.onclick = () => selectTarget(i);
+                    container.appendChild(b);
+                }
+            });
+            if (!container.innerHTML) {
+                const b = document.createElement("button");
+                b.innerText = "対象なし (戻る)";
+                b.className = "btn-stay";
+                b.onclick = () => { currentAttackType = null; document.getElementById("normal-controls").style.display = 'block'; document.getElementById("target-controls").style.display = 'none'; checkEnd(); };
+                container.appendChild(b);
+            }
+        }
+
+        function selectTarget(idx) {
+            const type = currentAttackType;
+            const target = players[idx];
+            currentAttackType = null;
+            document.getElementById("normal-controls").style.display = 'block';
+            document.getElementById("target-controls").style.display = 'none';
+
+            if (type === 'FRZ') {
+                target.status = 'stayed'; // 強制終了
+                alert(`フリーズ発動！\n${target.name} さんを強制的に「確定（ステイ）」させました！`);
+            } else if (type === 'FP3') {
+                alert(`フリップ3！\n${target.name} さんに強制3枚ドロー！`);
+                let burst = false; let bc = null;
+                for (let i = 0; i < 3; i++) {
+                    if (deck.length > 0) {
+                        const c = deck.pop(); target.roundCards.push(c);
+                        if (typeof c === 'number' && target.roundCards.filter(v => v === c).length > 1) { burst = true; bc = c; }
+                    }
+                }
+                if (burst) { target.status = 'burst'; alert(`${target.name} バーストしました！`); }
+            }
+            updateGameUI();
+            checkEnd();
+        }
+
+        function stayTurn() { players[currentTurnIndex].status = 'stayed'; advanceTurn(); }
+        function checkEnd() { if (deck.length === 0) endGame(); else advanceTurn(); }
+
+        function endRound() {
+            players.forEach(p => {
+                if (p.status === 'burst') return;
+                let s = 0, m = 1;
+                p.roundCards.forEach(c => { if(typeof c==='number') s+=c; if(c==='+10') s+=10; if(c==='x2') m*=2; });
+                if (new Set(p.roundCards.filter(c => typeof c === 'number')).size >= 7) s += 15;
+                p.totalScore += (s * m);
+            });
+            if (deck.length > 0) { alert("ラウンド終了！得点を加算します。"); startNewRound(); } else endGame();
+        }
+
+        function updateGameUI() {
+            document.getElementById("deck-count-display").innerText = deck.length;
+            const cur = players[currentTurnIndex];
+            if (cur) document.getElementById("current-turn-label").innerText = `▼ ${cur.name} のターン ▼`;
+            const container = document.getElementById("player-rows-container");
+            container.innerHTML = players.map((p, i) => {
+                let ts = 0, xm = 1;
+                p.roundCards.forEach(c => { if(typeof c==='number') ts+=c; if(c==='+10') ts+=10; if(c==='x2') xm*=2; });
+                return `
+                <div class="player-row ${i === currentTurnIndex ? 'active-turn' : ''} ${p.status}">
+                    <div class="player-info">
+                        <div>${p.name} <span style="font-size:12px; opacity:0.7;">(計: ${p.totalScore})</span></div>
+                        <div>見込み: ${p.status==='burst'?0:ts*(xm>1?`x${xm}`:1)} <span class="player-status status-${p.status}">${p.status}</span></div>
+                    </div>
+                    <div class="card-container">${p.roundCards.map(c => `<div class="card ${typeof c==='string'?(c==='2ND'?'def':'atk'):''}">${c}</div>`).join("")}</div>
+                </div>`;
+            }).join("");
+        }
+
+        function endGame() {
+            players.forEach(p => { if (p.status === 'playing') { let s=0,m=1; p.roundCards.forEach(c=>{if(typeof c==='number')s+=c;if(c==='+10')s+=10;if(c==='x2')m*=2;}); p.totalScore+=(s*m); }});
+            players.sort((a, b) => b.totalScore - a.totalScore);
+            document.getElementById("ranking-list").innerHTML = players.map((p, i) => `<li><span>${i === 0 ? '👑' : i + 1 + '位'} ${p.name}</span> <span>${p.totalScore} 点</span></li>`).join("");
+            showScreen('screen-result');
+        }
+    </script>
+</body>
+</html>
